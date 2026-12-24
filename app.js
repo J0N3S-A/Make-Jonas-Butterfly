@@ -59,6 +59,27 @@ function askConfirmation(message, actionLabel) {
   });
 }
 
+async function responseErrorMessage(response, fallback) {
+  if ((response.headers.get('content-type') || '').includes('application/json')) {
+    try {
+      const body = await response.json();
+      const detail = typeof body.error === 'string'
+        ? body.error
+        : typeof body.message === 'string'
+          ? body.message
+          : '';
+      if (detail) return `${fallback} ${detail.slice(0, 300)}`;
+    } catch {
+      // Fall back to the HTTP status if the server's error body is invalid.
+    }
+  }
+
+  if (response.status === 413) {
+    return `${fallback} Die Upload-Grenze wurde überschritten (HTTP 413).`;
+  }
+  return `${fallback} (HTTP ${response.status}).`;
+}
+
 mediaFile.addEventListener('change', () => {
   Array.from(mediaFile.files).forEach((file) => addMedia(file, file.name));
   mediaFile.value = '';
@@ -490,9 +511,12 @@ postForm.addEventListener('submit', async (event) => {
       if (isEditing && response.status === 400) {
         throw new Error('Einige Anhänge konnten nicht geändert werden. Bitte lade den Beitrag neu.');
       }
-      throw new Error(isEditing
-        ? 'Die Änderungen konnten nicht gespeichert werden.'
-        : 'Der Beitrag konnte nicht veröffentlicht werden.');
+      throw new Error(await responseErrorMessage(
+        response,
+        isEditing
+          ? 'Die Änderungen konnten nicht gespeichert werden.'
+          : 'Der Beitrag konnte nicht veröffentlicht werden.'
+      ));
     }
     resetComposer();
     formMessage.textContent = isEditing
