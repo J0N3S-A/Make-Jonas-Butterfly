@@ -1,51 +1,58 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f0f2f5">
-    <title>Jonas | Profile</title>
+    <meta name="theme-color" content="#f5f1ed">
+    <title>Dein Fotoalbum</title>
     <link rel="stylesheet" href="./style.css">
     <script src="./app.js" defer></script>
   </head>
   <body>
     <header class="profile-card">
-      <div class="cover" role="img" aria-label="Blue and green cover banner"></div>
+      <div class="cover" aria-hidden="true"></div>
       <div class="profile-details">
-        <div class="avatar" aria-hidden="true">J</div>
+        <div class="avatar" aria-hidden="true">✿</div>
         <div class="profile-copy">
-          <h1>Jonas</h1>
-          <p>Sharing moments, photos, and little updates with friends.</p>
+          <h1>Dein Fotoalbum</h1>
+          <p>Ein schöner Ort für Fotos und kleine Momente.</p>
         </div>
       </div>
     </header>
 
     <main class="page-content">
       <aside id="connection-error" class="connection-error" role="alert" hidden>
-        <strong>Cannot reach the PC database.</strong>
-        Make sure the PC, server, and Tailscale are running, then refresh and try again.
+        <strong>Die Verbindung ist gerade nicht verfügbar.</strong>
+        Bitte prüfe, ob der PC und der Server laufen, und versuche es dann erneut.
       </aside>
 
       <section class="composer card" aria-labelledby="composer-title">
-        <h2 id="composer-title">Create post</h2>
+        <h2 id="composer-title">Neuen Beitrag erstellen</h2>
+        <p class="composer-hint">Schreib etwas oder wähle ein Foto aus. Prüfe die Vorschau, bevor du veröffentlichst.</p>
         <form id="post-form">
-          <label class="visually-hidden" for="post-text">What's on your mind?</label>
-          <textarea id="post-text" name="text" rows="3" maxlength="10000" placeholder="What's on your mind, Jonas?"></textarea>
+          <label class="field-label" for="post-text">Dein Text <span>(optional)</span></label>
+          <textarea id="post-text" name="text" rows="3" maxlength="10000" placeholder="Was möchtest du teilen?"></textarea>
           <div class="composer-actions">
+            <input id="media-file" name="media" type="file" accept="image/*,video/*">
             <label class="file-picker" for="media-file">
               <span aria-hidden="true">＋</span>
-              Add photo/video
+              Foto oder Video auswählen
             </label>
-            <input id="media-file" name="media" type="file" accept="image/*,video/*">
             <span id="file-name" class="file-name" aria-live="polite"></span>
-            <button id="submit-button" type="submit">Post</button>
+            <button id="submit-button" type="submit">Veröffentlichen</button>
           </div>
+          <section id="media-preview" class="media-preview" aria-labelledby="preview-title" hidden>
+            <h3 id="preview-title">Vorschau</h3>
+            <img id="preview-image" class="preview-media" alt="Vorschau des ausgewählten Fotos" hidden>
+            <video id="preview-video" class="preview-media" controls playsinline hidden></video>
+            <button id="remove-media" class="remove-media" type="button">Auswahl entfernen</button>
+          </section>
           <p id="form-message" class="message" role="status" aria-live="polite"></p>
         </form>
       </section>
 
       <section class="feed-section" aria-labelledby="feed-title">
-        <h2 id="feed-title">Posts</h2>
+        <h2 id="feed-title">Beiträge</h2>
         <div id="feed" class="feed" aria-live="polite"></div>
       </section>
     </main>
