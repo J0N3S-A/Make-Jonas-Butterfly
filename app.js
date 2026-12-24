@@ -9,6 +9,11 @@ const formMessage = document.querySelector('#form-message');
 const submitButton = document.querySelector('#submit-button');
 const feed = document.querySelector('#feed');
 const connectionError = document.querySelector('#connection-error');
+const mediaPreview = document.querySelector('#media-preview');
+const previewImage = document.querySelector('#preview-image');
+const previewVideo = document.querySelector('#preview-video');
+const removeMediaButton = document.querySelector('#remove-media');
+let previewUrl = null;
 
 function showConnectionError() {
   connectionError.hidden = false;
@@ -30,7 +35,40 @@ async function apiFetch(path, options) {
 }
 
 mediaFile.addEventListener('change', () => {
-  fileName.textContent = mediaFile.files[0] ? mediaFile.files[0].name : '';
+  const file = mediaFile.files[0];
+  clearMediaPreview();
+  if (!file) return;
+
+  fileName.textContent = file.name;
+  previewUrl = URL.createObjectURL(file);
+  if (file.type.startsWith('video/')) {
+    previewVideo.src = previewUrl;
+    previewVideo.hidden = false;
+  } else if (file.type.startsWith('image/')) {
+    previewImage.src = previewUrl;
+    previewImage.hidden = false;
+  }
+  mediaPreview.hidden = false;
+});
+
+function clearMediaPreview() {
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  }
+  previewImage.removeAttribute('src');
+  previewVideo.removeAttribute('src');
+  previewVideo.load();
+  previewImage.hidden = true;
+  previewVideo.hidden = true;
+  mediaPreview.hidden = true;
+}
+
+removeMediaButton.addEventListener('click', () => {
+  mediaFile.value = '';
+  fileName.textContent = '';
+  clearMediaPreview();
+  mediaFile.focus();
 });
 
 function makePostCard(post) {
@@ -43,21 +81,21 @@ function makePostCard(post) {
   const authorDetails = document.createElement('div');
   const author = document.createElement('h3');
   author.className = 'post-author';
-  author.textContent = 'Jonas';
+  author.textContent = 'Du';
   const date = document.createElement('time');
   date.className = 'post-date';
   date.dateTime = post.createdAt;
   const parsedDate = new Date(post.createdAt);
   date.textContent = Number.isNaN(parsedDate.getTime())
     ? ''
-    : parsedDate.toLocaleString();
+    : parsedDate.toLocaleString('de-DE');
   authorDetails.append(author, date);
 
   const deleteButton = document.createElement('button');
   deleteButton.className = 'delete-button';
   deleteButton.type = 'button';
-  deleteButton.textContent = 'Delete';
-  deleteButton.setAttribute('aria-label', 'Delete this post');
+  deleteButton.textContent = 'Löschen';
+  deleteButton.setAttribute('aria-label', 'Diesen Beitrag löschen');
   deleteButton.addEventListener('click', () => deletePost(post.id, deleteButton));
   header.append(authorDetails, deleteButton);
   card.append(header);
@@ -79,7 +117,7 @@ function makePostCard(post) {
       media.controls = true;
       media.preload = 'metadata';
     } else {
-      media.alt = 'Photo shared by Jonas';
+      media.alt = 'Geteiltes Foto';
       media.loading = 'lazy';
     }
     card.append(media);
@@ -93,23 +131,23 @@ async function loadPosts() {
   try {
     const response = await apiFetch('/api/posts');
     if (!response.ok) {
-      throw new Error('Could not load posts from the PC database.');
+      throw new Error('Beiträge konnten nicht geladen werden.');
     }
     const posts = await response.json();
     if (!posts.length) {
       const emptyState = document.createElement('p');
       emptyState.className = 'empty-state';
-      emptyState.textContent = 'No posts yet. Share your first update above.';
+      emptyState.textContent = 'Hier ist noch nichts zu sehen. Teile deinen ersten Beitrag.';
       feed.append(emptyState);
       return;
     }
     posts.forEach((post) => feed.append(makePostCard(post)));
-  } catch (error) {
+  } catch {
     const message = document.createElement('p');
     message.className = 'empty-state';
     message.textContent = connectionError.hidden
-      ? error.message
-      : 'Posts are unavailable until the PC database is reachable.';
+      ? 'Beiträge konnten nicht geladen werden. Bitte versuche es erneut.'
+      : 'Beiträge sind erst wieder verfügbar, wenn die Verbindung steht.';
     feed.append(message);
   }
 }
@@ -124,17 +162,18 @@ postForm.addEventListener('submit', async (event) => {
       method: 'POST',
       body: new FormData(postForm)
     });
-    const result = response.status === 204 ? null : await response.json();
     if (!response.ok) {
-      throw new Error(result && result.error ? result.error : 'Could not create the post.');
+      throw new Error('Der Beitrag konnte nicht veröffentlicht werden.');
     }
     postForm.reset();
     fileName.textContent = '';
+    clearMediaPreview();
+    formMessage.textContent = 'Dein Beitrag wurde veröffentlicht.';
     await loadPosts();
-  } catch (error) {
+  } catch {
     formMessage.textContent = connectionError.hidden
-      ? error.message
-      : 'Your post could not be sent while the PC database is offline.';
+      ? 'Der Beitrag konnte nicht veröffentlicht werden. Bitte versuche es erneut.'
+      : 'Der Beitrag konnte wegen der fehlenden Verbindung nicht gesendet werden.';
   } finally {
     submitButton.disabled = false;
   }
@@ -147,15 +186,12 @@ async function deletePost(id, button) {
     const response = await apiFetch(`/api/posts/${encodeURIComponent(id)}`, {
       method: 'DELETE'
     });
-    if (!response.ok) {
-      const result = await response.json().catch(() => ({}));
-      throw new Error(result.error || 'Could not delete the post.');
-    }
+    if (!response.ok) throw new Error('Der Beitrag konnte nicht gelöscht werden.');
     await loadPosts();
-  } catch (error) {
+  } catch {
     formMessage.textContent = connectionError.hidden
-      ? error.message
-      : 'The post could not be deleted while the PC database is offline.';
+      ? 'Der Beitrag konnte nicht gelöscht werden. Bitte versuche es erneut.'
+      : 'Der Beitrag konnte wegen der fehlenden Verbindung nicht gelöscht werden.';
     button.disabled = false;
   }
 }
