@@ -140,13 +140,21 @@ button:focus-visible,
 }
 
 .composer-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  min-height: 52px;
+  gap: 10px 12px;
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid #e4e6eb;
+}
+
+.media-controls {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
 }
 
 .file-picker {
@@ -174,12 +182,24 @@ button:focus-visible,
 }
 
 .file-name {
+  grid-column: 1;
   min-width: 0;
   overflow: hidden;
   color: #625d57;
   font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.recording-status {
+  grid-column: 1 / -1;
+  color: #625d57;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.recording-status:empty {
+  display: none;
 }
 
 button {
@@ -201,6 +221,29 @@ button:hover {
 button:disabled {
   cursor: wait;
   opacity: 0.65;
+}
+
+#submit-button {
+  grid-column: 2;
+  grid-row: 2;
+  white-space: nowrap;
+}
+
+#cancel-edit {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.secondary-button {
+  margin-left: 0;
+  padding: 9px 12px;
+  background: #efe4dd;
+  color: #68433d;
+  font-size: 14px;
+}
+
+.secondary-button:hover {
+  background: #e7d7cd;
 }
 
 .message {
@@ -228,6 +271,40 @@ button:disabled {
   font-size: 16px;
 }
 
+.media-preview h3 span {
+  color: #625d57;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.media-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.media-preview-item {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e5d9d2;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.media-preview-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.media-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .preview-media {
   display: block;
   width: 100%;
@@ -235,6 +312,24 @@ button:disabled {
   border-radius: 6px;
   background: #302e2b;
   object-fit: contain;
+}
+
+audio.preview-media {
+  max-height: none;
+  background: transparent;
+}
+
+.remove-item-button {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 6px 10px;
+  background: transparent;
+  color: #68433d;
+  font-size: 13px;
+}
+
+.remove-item-button:hover {
+  background: #f1ece8;
 }
 
 .remove-media {
@@ -250,6 +345,40 @@ button:disabled {
 
 .message:not(:empty) {
   margin-top: 10px;
+}
+
+.confirmation-dialog {
+  width: min(100% - 32px, 440px);
+  padding: 22px;
+  border: 1px solid #e5d9d2;
+  border-radius: 12px;
+  color: #302e2b;
+  box-shadow: 0 16px 48px #302e2b33;
+}
+
+.confirmation-dialog::backdrop {
+  background: #302e2b80;
+}
+
+.confirmation-dialog h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.confirmation-dialog p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.confirmation-actions button {
+  margin-left: 0;
 }
 
 .feed-section {
@@ -276,6 +405,15 @@ button:disabled {
   padding: 15px 18px 10px;
 }
 
+.post-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.post-actions button {
+  margin-left: 0;
+}
+
 .post-author {
   margin: 0;
   font-size: 15px;
@@ -288,11 +426,17 @@ button:disabled {
   font-size: 12px;
 }
 
+.edit-button,
 .delete-button {
   padding: 7px 10px;
   background: transparent;
   color: #65676b;
   font-size: 13px;
+}
+
+.edit-button:hover {
+  background: #f1ece8;
+  color: #68433d;
 }
 
 .delete-button:hover {
@@ -314,6 +458,12 @@ button:disabled {
   max-height: 620px;
   background: #101418;
   object-fit: contain;
+}
+
+audio.post-media {
+  width: calc(100% - 36px);
+  margin: 0 18px 16px;
+  background: transparent;
 }
 
 .empty-state {
@@ -373,7 +523,4 @@ button:disabled {
     padding: 16px;
   }
 
-  .composer-actions {
-    flex-wrap: wrap;
-  }
 }

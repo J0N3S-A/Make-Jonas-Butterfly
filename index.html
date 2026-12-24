@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f1ed">
-    <title>Dein Fotoalbum</title>
+    <title>Make Jonas Butterfly</title>
     <link rel="stylesheet" href="./style.css">
     <script src="./app.js" defer></script>
   </head>
@@ -14,8 +14,8 @@
       <div class="profile-details">
         <div class="avatar" aria-hidden="true">✿</div>
         <div class="profile-copy">
-          <h1>Dein Fotoalbum</h1>
-          <p>Ein schöner Ort für Fotos und kleine Momente.</p>
+          <h1>Make Jonas Butterfly</h1>
+          <p>Zeig Jonas, wie stolz du auf ihn bist. Der Server ist geschützt, fühl dich also frei 😊</p>
         </div>
       </div>
     </header>
@@ -28,24 +28,29 @@
 
       <section class="composer card" aria-labelledby="composer-title">
         <h2 id="composer-title">Neuen Beitrag erstellen</h2>
-        <p class="composer-hint">Schreib etwas oder wähle ein Foto aus. Prüfe die Vorschau, bevor du veröffentlichst.</p>
+        <p class="composer-hint">Wähle mehrere Dateien gleichzeitig oder nacheinander aus. Nimm Sprachnachrichten auf und prüfe alles vor dem Veröffentlichen.</p>
         <form id="post-form">
           <label class="field-label" for="post-text">Dein Text <span>(optional)</span></label>
-          <textarea id="post-text" name="text" rows="3" maxlength="10000" placeholder="Was möchtest du teilen?"></textarea>
+          <textarea id="post-text" name="text" rows="3" placeholder="Was möchtest du teilen?"></textarea>
           <div class="composer-actions">
-            <input id="media-file" name="media" type="file" accept="image/*,video/*">
-            <label class="file-picker" for="media-file">
-              <span aria-hidden="true">＋</span>
-              Foto oder Video auswählen
-            </label>
+            <div class="media-controls">
+              <input id="media-file" type="file" accept="image/*,video/*,audio/*" multiple>
+              <label class="file-picker" for="media-file">
+                <span aria-hidden="true">＋</span>
+                Mehrere Fotos, Videos oder Audios auswählen
+              </label>
+              <button id="record-button" class="secondary-button" type="button">Sprachnachricht aufnehmen</button>
+              <button id="stop-recording" class="secondary-button" type="button" disabled>Aufnahme beenden</button>
+            </div>
             <span id="file-name" class="file-name" aria-live="polite"></span>
+            <span id="recording-status" class="recording-status" role="status" aria-live="polite"></span>
+            <button id="cancel-edit" class="secondary-button" type="button" hidden>Bearbeitung abbrechen</button>
             <button id="submit-button" type="submit">Veröffentlichen</button>
           </div>
           <section id="media-preview" class="media-preview" aria-labelledby="preview-title" hidden>
-            <h3 id="preview-title">Vorschau</h3>
-            <img id="preview-image" class="preview-media" alt="Vorschau des ausgewählten Fotos" hidden>
-            <video id="preview-video" class="preview-media" controls playsinline hidden></video>
-            <button id="remove-media" class="remove-media" type="button">Auswahl entfernen</button>
+            <h3 id="preview-title">Vorschau <span id="media-count"></span></h3>
+            <ul id="media-list" class="media-list" aria-label="Ausgewählte Medien"></ul>
+            <button id="remove-media" class="remove-media" type="button">Alle Medien entfernen</button>
           </section>
           <p id="form-message" class="message" role="status" aria-live="polite"></p>
         </form>
@@ -56,5 +61,15 @@
         <div id="feed" class="feed" aria-live="polite"></div>
       </section>
     </main>
+    <dialog id="confirmation-dialog" class="confirmation-dialog" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
+      <form method="dialog">
+        <h2 id="confirmation-title">Bitte bestätigen</h2>
+        <p id="confirmation-message"></p>
+        <div class="confirmation-actions">
+          <button class="secondary-button" value="cancel">Abbrechen</button>
+          <button id="confirm-action" value="confirm">Bestätigen</button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>

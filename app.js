@@ -3,6 +3,7 @@ const API_BASE = "https://http-make-jonas-butterfly.tailc90a4d.ts.net";
 
 const postForm = document.querySelector('#post-form');
 const postText = document.querySelector('#post-text');
+const composerTitle = document.querySelector('#composer-title');
 const mediaFile = document.querySelector('#media-file');
 const fileName = document.querySelector('#file-name');
 const formMessage = document.querySelector('#form-message');
@@ -10,10 +11,22 @@ const submitButton = document.querySelector('#submit-button');
 const feed = document.querySelector('#feed');
 const connectionError = document.querySelector('#connection-error');
 const mediaPreview = document.querySelector('#media-preview');
-const previewImage = document.querySelector('#preview-image');
-const previewVideo = document.querySelector('#preview-video');
+const mediaList = document.querySelector('#media-list');
+const mediaCount = document.querySelector('#media-count');
 const removeMediaButton = document.querySelector('#remove-media');
-let previewUrl = null;
+const recordButton = document.querySelector('#record-button');
+const stopRecordingButton = document.querySelector('#stop-recording');
+const recordingStatus = document.querySelector('#recording-status');
+const cancelEditButton = document.querySelector('#cancel-edit');
+const confirmationDialog = document.querySelector('#confirmation-dialog');
+const confirmationMessage = document.querySelector('#confirmation-message');
+const confirmActionButton = document.querySelector('#confirm-action');
+let selectedMedia = [];
+let nextMediaId = 0;
+let activeRecorder = null;
+let editingPostId = null;
+let existingAttachments = [];
+let removedAttachments = [];
 
 function showConnectionError() {
   connectionError.hidden = false;
@@ -34,42 +47,251 @@ async function apiFetch(path, options) {
   }
 }
 
-mediaFile.addEventListener('change', () => {
-  const file = mediaFile.files[0];
-  clearMediaPreview();
-  if (!file) return;
-
-  fileName.textContent = file.name;
-  previewUrl = URL.createObjectURL(file);
-  if (file.type.startsWith('video/')) {
-    previewVideo.src = previewUrl;
-    previewVideo.hidden = false;
-  } else if (file.type.startsWith('image/')) {
-    previewImage.src = previewUrl;
-    previewImage.hidden = false;
-  }
-  mediaPreview.hidden = false;
-});
-
-function clearMediaPreview() {
-  if (previewUrl) {
-    URL.revokeObjectURL(previewUrl);
-    previewUrl = null;
-  }
-  previewImage.removeAttribute('src');
-  previewVideo.removeAttribute('src');
-  previewVideo.load();
-  previewImage.hidden = true;
-  previewVideo.hidden = true;
-  mediaPreview.hidden = true;
+function askConfirmation(message, actionLabel) {
+  confirmationMessage.textContent = message;
+  confirmActionButton.textContent = actionLabel;
+  confirmationDialog.returnValue = '';
+  return new Promise((resolve) => {
+    confirmationDialog.addEventListener('close', () => {
+      resolve(confirmationDialog.returnValue === 'confirm');
+    }, { once: true });
+    confirmationDialog.showModal();
+  });
 }
 
-removeMediaButton.addEventListener('click', () => {
+mediaFile.addEventListener('change', () => {
+  Array.from(mediaFile.files).forEach((file) => addMedia(file, file.name));
   mediaFile.value = '';
-  fileName.textContent = '';
-  clearMediaPreview();
-  mediaFile.focus();
 });
+
+function addMedia(file, name) {
+  if (!['image/', 'video/', 'audio/'].some((type) => file.type.startsWith(type))) {
+    formMessage.textContent = 'Diese Datei kann nicht als Foto, Video oder Audio hinzugefügt werden.';
+    return;
+  }
+
+  selectedMedia.push({
+    id: nextMediaId++,
+    file,
+    name,
+    type: file.type,
+    url: URL.createObjectURL(file)
+  });
+  formMessage.textContent = '';
+  renderMediaPreview();
+}
+
+function renderMediaPreview() {
+  mediaList.replaceChildren();
+  const items = [
+    ...existingAttachments.map((attachment) => ({
+      key: `existing-${attachment.key}`,
+      isExisting: true,
+      attachment,
+      name: attachment.name,
+      type: attachment.mediaType || '',
+      url: `${API_BASE}${attachment.url}`
+    })),
+    ...selectedMedia.map((item) => ({
+      key: `new-${item.id}`,
+      isExisting: false,
+      id: item.id,
+      name: item.name,
+      type: item.type,
+      url: item.url
+    }))
+  ];
+  mediaPreview.hidden = items.length === 0;
+  mediaCount.textContent = items.length
+    ? `- ${items.length} ${items.length === 1 ? 'Medium' : 'Medien'}`
+    : '';
+  fileName.textContent = items.length
+    ? editingPostId
+      ? `${items.length} ${items.length === 1 ? 'Medium' : 'Medien'} im Beitrag`
+      : `${items.length} ${items.length === 1 ? 'Datei' : 'Dateien'} ausgewählt`
+    : '';
+
+  items.forEach((item) => {
+    const listItem = document.createElement('li');
+    listItem.className = 'media-preview-item';
+
+    const heading = document.createElement('div');
+    heading.className = 'media-preview-heading';
+    const name = document.createElement('strong');
+    name.className = 'media-name';
+    name.textContent = item.name;
+
+    const removeButton = document.createElement('button');
+    removeButton.className = 'remove-item-button';
+    removeButton.type = 'button';
+    removeButton.textContent = 'Entfernen';
+    removeButton.setAttribute('aria-label', `${item.name} entfernen`);
+    removeButton.addEventListener('click', async () => {
+      if (await askConfirmation('Möchtest du diese Datei wirklich entfernen?', 'Datei entfernen')) {
+        if (item.isExisting) {
+          existingAttachments = existingAttachments.filter(
+            (attachment) => attachment.key !== item.attachment.key
+          );
+          removedAttachments.push(item.attachment.url);
+          renderMediaPreview();
+        } else {
+          removeMedia(item.id);
+        }
+      }
+    });
+    heading.append(name, removeButton);
+    listItem.append(heading);
+
+    const media = document.createElement(
+      item.type.startsWith('image/')
+        ? 'img'
+        : item.type.startsWith('video/')
+          ? 'video'
+          : 'audio'
+    );
+    media.className = 'preview-media';
+    media.src = item.url;
+    if (media.tagName === 'IMG') {
+      media.alt = `Vorschau: ${item.name}`;
+    } else {
+      media.controls = true;
+      media.preload = 'metadata';
+      if (media.tagName === 'VIDEO') media.playsInline = true;
+    }
+    listItem.append(media);
+    mediaList.append(listItem);
+  });
+}
+
+function removeMedia(id) {
+  const item = selectedMedia.find((media) => media.id === id);
+  if (item) URL.revokeObjectURL(item.url);
+  selectedMedia = selectedMedia.filter((media) => media.id !== id);
+  renderMediaPreview();
+}
+
+function clearMediaPreview() {
+  selectedMedia.forEach((item) => URL.revokeObjectURL(item.url));
+  selectedMedia = [];
+  existingAttachments = [];
+  removedAttachments = [];
+  renderMediaPreview();
+}
+
+removeMediaButton.addEventListener('click', async () => {
+  if (await askConfirmation('Möchtest du alle ausgewählten Medien wirklich entfernen?', 'Alle entfernen')) {
+    selectedMedia.forEach((item) => URL.revokeObjectURL(item.url));
+    selectedMedia = [];
+    removedAttachments = [
+      ...new Set([...removedAttachments, ...existingAttachments.map((attachment) => attachment.url)])
+    ];
+    existingAttachments = [];
+    renderMediaPreview();
+    mediaFile.focus();
+  }
+});
+
+function audioFilename(type) {
+  const extension = type.includes('mp4')
+    ? 'm4a'
+    : type.includes('ogg')
+      ? 'ogg'
+      : type.includes('wav')
+        ? 'wav'
+        : 'webm';
+  return `Sprachnachricht-${selectedMedia.length + 1}.${extension}`;
+}
+
+recordButton.addEventListener('click', startVoiceRecording);
+
+async function startVoiceRecording() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    formMessage.textContent = 'Sprachaufnahmen werden von diesem Browser nicht unterstützt.';
+    return;
+  }
+
+  recordButton.disabled = true;
+  submitButton.disabled = true;
+  formMessage.textContent = '';
+  recordingStatus.textContent = 'Bitte erlaube den Zugriff auf dein Mikrofon.';
+  let stream;
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mimeType = [
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/mp4',
+      'audio/ogg;codecs=opus'
+    ].find((type) => MediaRecorder.isTypeSupported(type));
+    const recorder = mimeType
+      ? new MediaRecorder(stream, { mimeType })
+      : new MediaRecorder(stream);
+    const chunks = [];
+    activeRecorder = recorder;
+
+    recorder.addEventListener('dataavailable', (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
+    });
+    recorder.addEventListener('stop', () => {
+      const type = recorder.mimeType || chunks[0]?.type || 'audio/webm';
+      const recording = new Blob(chunks, { type });
+      if (recording.size > 0) {
+        addMedia(recording, audioFilename(type));
+        recordingStatus.textContent = 'Aufnahme bereit. Du kannst sie vor dem Veröffentlichen anhören.';
+      } else {
+        recordingStatus.textContent = 'Es wurde keine Aufnahme erstellt. Bitte versuche es erneut.';
+      }
+      stream.getTracks().forEach((track) => track.stop());
+      activeRecorder = null;
+      stopRecordingButton.disabled = true;
+      recordButton.disabled = false;
+      submitButton.disabled = false;
+    }, { once: true });
+
+    recorder.start();
+    stopRecordingButton.disabled = false;
+    recordingStatus.textContent = 'Aufnahme läuft. Wähle „Aufnahme beenden“, wenn du fertig bist.';
+  } catch {
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+    activeRecorder = null;
+    recordButton.disabled = false;
+    stopRecordingButton.disabled = true;
+    submitButton.disabled = false;
+    recordingStatus.textContent = '';
+    formMessage.textContent = 'Das Mikrofon konnte nicht gestartet werden. Prüfe die Berechtigung oder wähle eine Audiodatei aus.';
+  }
+}
+
+stopRecordingButton.addEventListener('click', () => {
+  if (activeRecorder && activeRecorder.state !== 'inactive') {
+    stopRecordingButton.disabled = true;
+    recordingStatus.textContent = 'Aufnahme wird verarbeitet …';
+    activeRecorder.stop();
+  }
+});
+
+function getPostAttachments(post) {
+  const attachments = Array.isArray(post.attachments) && post.attachments.length
+    ? post.attachments
+    : post.mediaUrl
+      ? [{ url: post.mediaUrl, mediaType: post.mediaType }]
+      : [];
+
+  return attachments.map((attachment, index) => {
+    const mediaType = typeof attachment.mediaType === 'string' ? attachment.mediaType : '';
+    const kind = mediaType.startsWith('video/')
+      ? 'Video'
+      : mediaType.startsWith('audio/')
+        ? 'Audio'
+        : 'Foto';
+    return {
+      ...attachment,
+      key: `${post.id}-${index}`,
+      name: `Vorhandenes ${kind} ${index + 1}`
+    };
+  });
+}
 
 function makePostCard(post) {
   const card = document.createElement('article');
@@ -91,13 +313,27 @@ function makePostCard(post) {
     : parsedDate.toLocaleString('de-DE');
   authorDetails.append(author, date);
 
+  const postActions = document.createElement('div');
+  postActions.className = 'post-actions';
+  const editButton = document.createElement('button');
+  editButton.className = 'edit-button';
+  editButton.type = 'button';
+  editButton.textContent = 'Bearbeiten';
+  editButton.setAttribute('aria-label', 'Diesen Beitrag bearbeiten');
+  editButton.addEventListener('click', () => beginEdit(post));
+
   const deleteButton = document.createElement('button');
   deleteButton.className = 'delete-button';
   deleteButton.type = 'button';
   deleteButton.textContent = 'Löschen';
   deleteButton.setAttribute('aria-label', 'Diesen Beitrag löschen');
-  deleteButton.addEventListener('click', () => deletePost(post.id, deleteButton));
-  header.append(authorDetails, deleteButton);
+  deleteButton.addEventListener('click', async () => {
+    if (await askConfirmation('Möchtest du diesen Beitrag wirklich löschen?', 'Beitrag löschen')) {
+      deletePost(post.id, deleteButton);
+    }
+  });
+  postActions.append(editButton, deleteButton);
+  header.append(authorDetails, postActions);
   card.append(header);
 
   if (post.text) {
@@ -107,21 +343,24 @@ function makePostCard(post) {
     card.append(text);
   }
 
-  if (post.mediaUrl) {
-    const isVideo = typeof post.mediaType === 'string'
-      && post.mediaType.startsWith('video/');
-    const media = document.createElement(isVideo ? 'video' : 'img');
+  const attachments = getPostAttachments(post);
+  attachments.forEach((attachment) => {
+    const mediaType = typeof attachment.mediaType === 'string' ? attachment.mediaType : '';
+    const isVideo = mediaType.startsWith('video/');
+    const isAudio = mediaType.startsWith('audio/');
+    const media = document.createElement(isVideo ? 'video' : isAudio ? 'audio' : 'img');
     media.className = 'post-media';
-    media.src = `${API_BASE}${post.mediaUrl}`;
-    if (isVideo) {
+    media.src = `${API_BASE}${attachment.url}`;
+    if (isVideo || isAudio) {
       media.controls = true;
       media.preload = 'metadata';
+      if (isVideo) media.playsInline = true;
     } else {
       media.alt = 'Geteiltes Foto';
       media.loading = 'lazy';
     }
     card.append(media);
-  }
+  });
 
   return card;
 }
@@ -152,30 +391,122 @@ async function loadPosts() {
   }
 }
 
+function resetComposer() {
+  editingPostId = null;
+  postForm.reset();
+  clearMediaPreview();
+  composerTitle.textContent = 'Neuen Beitrag erstellen';
+  submitButton.textContent = 'Veröffentlichen';
+  cancelEditButton.hidden = true;
+  recordingStatus.textContent = '';
+}
+
+async function beginEdit(post) {
+  const samePost = editingPostId !== null && String(editingPostId) === String(post.id);
+  if (samePost) {
+    postText.focus();
+    return;
+  }
+
+  const hasDraft = postText.value.length > 0 || selectedMedia.length > 0;
+  if (editingPostId !== null || hasDraft) {
+    const message = editingPostId !== null
+      ? 'Möchtest du die aktuelle Bearbeitung verwerfen?'
+      : 'Möchtest du deinen aktuellen Entwurf verwerfen?';
+    const label = editingPostId !== null ? 'Änderungen verwerfen' : 'Entwurf verwerfen';
+    if (!await askConfirmation(message, label)) return;
+    resetComposer();
+  }
+
+  editingPostId = String(post.id);
+  postText.value = post.text || '';
+  existingAttachments = getPostAttachments(post);
+  removedAttachments = [];
+  composerTitle.textContent = 'Beitrag bearbeiten';
+  submitButton.textContent = 'Änderungen speichern';
+  cancelEditButton.hidden = false;
+  formMessage.textContent = '';
+  renderMediaPreview();
+  postForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  postText.focus();
+}
+
+cancelEditButton.addEventListener('click', async () => {
+  if (await askConfirmation(
+    'Möchtest du die Änderungen an diesem Beitrag verwerfen?',
+    'Änderungen verwerfen'
+  )) {
+    resetComposer();
+  }
+});
+
+function setComposerBusy(isBusy) {
+  submitButton.disabled = isBusy;
+  mediaFile.disabled = isBusy;
+  recordButton.disabled = isBusy;
+  removeMediaButton.disabled = isBusy;
+  cancelEditButton.disabled = isBusy;
+  mediaList.querySelectorAll('button').forEach((button) => {
+    button.disabled = isBusy;
+  });
+  feed.querySelectorAll('.post-actions button').forEach((button) => {
+    button.disabled = isBusy;
+  });
+}
+
 postForm.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (activeRecorder && activeRecorder.state !== 'inactive') return;
+
+  const isEditing = editingPostId !== null;
+  if (isEditing && !await askConfirmation(
+    'Möchtest du die Änderungen an diesem Beitrag wirklich speichern?',
+    'Änderungen speichern'
+  )) return;
+
   formMessage.textContent = '';
-  submitButton.disabled = true;
+  setComposerBusy(true);
 
   try {
-    const response = await apiFetch('/api/posts', {
-      method: 'POST',
-      body: new FormData(postForm)
+    const formData = new FormData();
+    formData.append('text', postText.value);
+    selectedMedia.forEach((item) => {
+      formData.append('media', item.file, item.name);
+    });
+    if (isEditing) {
+      removedAttachments.forEach((url) => formData.append('removeAttachments', url));
+    }
+    const postPath = isEditing
+      ? `/api/posts/${encodeURIComponent(editingPostId)}`
+      : '/api/posts';
+    const response = await apiFetch(postPath, {
+      method: isEditing ? 'PATCH' : 'POST',
+      body: formData
     });
     if (!response.ok) {
-      throw new Error('Der Beitrag konnte nicht veröffentlicht werden.');
+      if (isEditing && response.status === 404) {
+        throw new Error('Der Beitrag wurde nicht gefunden. Bitte lade die Seite neu.');
+      }
+      if (isEditing && response.status === 400) {
+        throw new Error('Einige Anhänge konnten nicht geändert werden. Bitte lade den Beitrag neu.');
+      }
+      throw new Error(isEditing
+        ? 'Die Änderungen konnten nicht gespeichert werden.'
+        : 'Der Beitrag konnte nicht veröffentlicht werden.');
     }
-    postForm.reset();
-    fileName.textContent = '';
-    clearMediaPreview();
-    formMessage.textContent = 'Dein Beitrag wurde veröffentlicht.';
+    resetComposer();
+    formMessage.textContent = isEditing
+      ? 'Deine Änderungen wurden gespeichert.'
+      : 'Dein Beitrag wurde veröffentlicht.';
     await loadPosts();
-  } catch {
+  } catch (error) {
     formMessage.textContent = connectionError.hidden
-      ? 'Der Beitrag konnte nicht veröffentlicht werden. Bitte versuche es erneut.'
-      : 'Der Beitrag konnte wegen der fehlenden Verbindung nicht gesendet werden.';
+      ? error.message
+      : isEditing
+        ? 'Die Änderungen konnten wegen der fehlenden Verbindung nicht gespeichert werden.'
+        : 'Der Beitrag konnte wegen der fehlenden Verbindung nicht gesendet werden.';
   } finally {
-    submitButton.disabled = false;
+    setComposerBusy(false);
   }
 });
 
@@ -187,6 +518,9 @@ async function deletePost(id, button) {
       method: 'DELETE'
     });
     if (!response.ok) throw new Error('Der Beitrag konnte nicht gelöscht werden.');
+    if (editingPostId !== null && String(editingPostId) === String(id)) {
+      resetComposer();
+    }
     await loadPosts();
   } catch {
     formMessage.textContent = connectionError.hidden
