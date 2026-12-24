@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f0f2f5">
+    <title>Jonas | Profile</title>
+    <link rel="stylesheet" href="./style.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="profile-card">
+      <div class="cover" role="img" aria-label="Blue and green cover banner"></div>
+      <div class="profile-details">
+        <div class="avatar" aria-hidden="true">J</div>
+        <div class="profile-copy">
+          <h1>Jonas</h1>
+          <p>Sharing moments, photos, and little updates with friends.</p>
+        </div>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <aside id="connection-error" class="connection-error" role="alert" hidden>
+        <strong>Cannot reach the PC database.</strong>
+        Make sure the PC, server, and Tailscale are running, then refresh and try again.
+      </aside>
+
+      <section class="composer card" aria-labelledby="composer-title">
+        <h2 id="composer-title">Create post</h2>
+        <form id="post-form">
+          <label class="visually-hidden" for="post-text">What's on your mind?</label>
+          <textarea id="post-text" name="text" rows="3" maxlength="10000" placeholder="What's on your mind, Jonas?"></textarea>
+          <div class="composer-actions">
+            <label class="file-picker" for="media-file">
+              <span aria-hidden="true">＋</span>
+              Add photo/video
+            </label>
+            <input id="media-file" name="media" type="file" accept="image/*,video/*">
+            <span id="file-name" class="file-name" aria-live="polite"></span>
+            <button id="submit-button" type="submit">Post</button>
+          </div>
+          <p id="form-message" class="message" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <section class="feed-section" aria-labelledby="feed-title">
+        <h2 id="feed-title">Posts</h2>
+        <div id="feed" class="feed" aria-live="polite"></div>
+      </section>
+    </main>
+  </body>
+</html>
