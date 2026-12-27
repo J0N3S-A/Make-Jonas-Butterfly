@@ -1,5 +1,5 @@
 // For local fallback, switch to "http://100.86.226.31:3000".
-const API_BASE = "https://http-make-jonas-butterfly.tailc90a4d.ts.net";
+const API_BASE = "https://jonas-butterfly.tailc90a4d.ts.net";
 
 const postForm = document.querySelector('#post-form');
 const postText = document.querySelector('#post-text');
