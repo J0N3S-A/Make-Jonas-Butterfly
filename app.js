@@ -28,6 +28,9 @@ const viewerCounter = photoViewer.querySelector('.viewer-counter');
 const viewerPrevious = photoViewer.querySelector('.viewer-previous');
 const viewerNext = photoViewer.querySelector('.viewer-next');
 const viewerClose = photoViewer.querySelector('.viewer-close');
+const themeToggle = document.querySelector('#theme-toggle');
+const themeToggleLabel = document.querySelector('#theme-toggle-label');
+const themeColor = document.querySelector('meta[name="theme-color"]');
 const POST_CONTENT_PREFIX = '[[mjb-post-v1]]';
 let selectedMedia = [];
 let nextMediaId = 0;
@@ -37,6 +40,29 @@ let existingAttachments = [];
 let removedAttachments = [];
 let viewerMedia = [];
 let viewerIndex = 0;
+
+function setTheme(theme, savePreference = false) {
+  const isDark = theme === 'dark';
+  document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+  themeToggle.setAttribute('aria-pressed', String(isDark));
+  themeToggle.setAttribute(
+    'aria-label',
+    `Zu ${isDark ? 'hellem' : 'dunklem'} Design wechseln`
+  );
+  themeToggleLabel.textContent = isDark ? 'Hell' : 'Dunkel';
+  themeToggle.querySelector('.theme-toggle-icon').textContent = isDark ? '☀' : '☾';
+  themeColor.content = isDark ? '#171513' : '#f5f1ed';
+
+  if (savePreference) {
+    localStorage.setItem('mjb-theme', theme);
+  }
+}
+
+setTheme(localStorage.getItem('mjb-theme') === 'dark' ? 'dark' : 'light');
+themeToggle.addEventListener('click', () => {
+  const nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(nextTheme, true);
+});
 
 function showConnectionError() {
   connectionError.hidden = false;
