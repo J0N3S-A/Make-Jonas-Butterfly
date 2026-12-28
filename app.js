@@ -2,6 +2,7 @@
 const API_BASE = "https://jonas-butterfly.tailc90a4d.ts.net";
 
 const postForm = document.querySelector('#post-form');
+const postTitle = document.querySelector('#post-title');
 const postText = document.querySelector('#post-text');
 const composerTitle = document.querySelector('#composer-title');
 const mediaFile = document.querySelector('#media-file');
@@ -21,12 +22,21 @@ const cancelEditButton = document.querySelector('#cancel-edit');
 const confirmationDialog = document.querySelector('#confirmation-dialog');
 const confirmationMessage = document.querySelector('#confirmation-message');
 const confirmActionButton = document.querySelector('#confirm-action');
+const photoViewer = document.querySelector('#photo-viewer');
+const viewerContent = photoViewer.querySelector('.viewer-content');
+const viewerCounter = photoViewer.querySelector('.viewer-counter');
+const viewerPrevious = photoViewer.querySelector('.viewer-previous');
+const viewerNext = photoViewer.querySelector('.viewer-next');
+const viewerClose = photoViewer.querySelector('.viewer-close');
+const POST_CONTENT_PREFIX = '[[mjb-post-v1]]';
 let selectedMedia = [];
 let nextMediaId = 0;
 let activeRecorder = null;
 let editingPostId = null;
 let existingAttachments = [];
 let removedAttachments = [];
+let viewerMedia = [];
+let viewerIndex = 0;
 
 function showConnectionError() {
   connectionError.hidden = false;
@@ -314,6 +324,69 @@ function getPostAttachments(post) {
   });
 }
 
+function decodePostContent(value) {
+  if (typeof value === 'string' && value.startsWith(POST_CONTENT_PREFIX)) {
+    try {
+      const content = JSON.parse(value.slice(POST_CONTENT_PREFIX.length));
+      if (content && typeof content.title === 'string' && typeof content.body === 'string') {
+        return content;
+      }
+    } catch {
+      // Treat malformed or legacy content as ordinary post text.
+    }
+  }
+
+  return { title: '', body: typeof value === 'string' ? value : '' };
+}
+
+function encodePostContent(title, body) {
+  return title
+    ? `${POST_CONTENT_PREFIX}${JSON.stringify({ title, body })}`
+    : body;
+}
+
+function openViewer(mediaItems, index) {
+  viewerMedia = mediaItems;
+  viewerIndex = index;
+  renderViewerMedia();
+  photoViewer.showModal();
+}
+
+function renderViewerMedia() {
+  const attachment = viewerMedia[viewerIndex];
+  const isVideo = (attachment.mediaType || '').startsWith('video/');
+  const media = document.createElement(isVideo ? 'video' : 'img');
+  media.className = 'viewer-media';
+  media.src = `${API_BASE}${attachment.url}`;
+  if (isVideo) {
+    media.controls = true;
+    media.autoplay = true;
+    media.playsInline = true;
+  } else {
+    media.alt = `Foto ${viewerIndex + 1} von ${viewerMedia.length}`;
+  }
+  viewerContent.replaceChildren(media);
+  viewerCounter.textContent = `${viewerIndex + 1} von ${viewerMedia.length}`;
+}
+
+function moveViewer(direction) {
+  viewerIndex = (viewerIndex + direction + viewerMedia.length) % viewerMedia.length;
+  renderViewerMedia();
+}
+
+viewerPrevious.addEventListener('click', () => moveViewer(-1));
+viewerNext.addEventListener('click', () => moveViewer(1));
+viewerClose.addEventListener('click', () => photoViewer.close());
+photoViewer.addEventListener('click', (event) => {
+  if (event.target === photoViewer) photoViewer.close();
+});
+photoViewer.addEventListener('close', () => {
+  const video = viewerContent.querySelector('video');
+  if (video) video.pause();
+  viewerContent.replaceChildren();
+  viewerMedia = [];
+});
+
 function makePostCard(post) {
   const card = document.createElement('article');
   card.className = 'post-card';
@@ -357,30 +430,101 @@ function makePostCard(post) {
   header.append(authorDetails, postActions);
   card.append(header);
 
-  if (post.text) {
+  const content = decodePostContent(post.text);
+  if (content.title) {
+    const title = document.createElement('h2');
+    title.className = 'post-title';
+    title.textContent = content.title;
+    card.append(title);
+  }
+
+  if (content.body) {
     const text = document.createElement('p');
     text.className = 'post-text';
-    text.textContent = post.text;
+    text.textContent = content.body;
     card.append(text);
+    const toggleText = document.createElement('button');
+    toggleText.className = 'text-toggle';
+    toggleText.type = 'button';
+    toggleText.textContent = 'Mehr anzeigen';
+    toggleText.setAttribute('aria-expanded', 'false');
+    const updateTextToggle = () => {
+      toggleText.hidden = text.scrollHeight <= text.clientHeight + 1;
+    };
+    requestAnimationFrame(updateTextToggle);
+    toggleText.addEventListener('click', () => {
+      const isExpanded = text.classList.toggle('is-expanded');
+      toggleText.textContent = isExpanded ? 'Weniger anzeigen' : 'Mehr anzeigen';
+      toggleText.setAttribute('aria-expanded', String(isExpanded));
+    });
+    card.append(toggleText);
   }
 
   const attachments = getPostAttachments(post);
-  attachments.forEach((attachment) => {
-    const mediaType = typeof attachment.mediaType === 'string' ? attachment.mediaType : '';
-    const isVideo = mediaType.startsWith('video/');
-    const isAudio = mediaType.startsWith('audio/');
-    const media = document.createElement(isVideo ? 'video' : isAudio ? 'audio' : 'img');
-    media.className = 'post-media';
-    media.src = `${API_BASE}${attachment.url}`;
-    if (isVideo || isAudio) {
-      media.controls = true;
-      media.preload = 'metadata';
-      if (isVideo) media.playsInline = true;
-    } else {
-      media.alt = 'Geteiltes Foto';
-      media.loading = 'lazy';
-    }
-    card.append(media);
+  const visualAttachments = attachments.filter((attachment) =>
+    !((attachment.mediaType || '').startsWith('audio/'))
+  );
+  const audioAttachments = attachments.filter((attachment) =>
+    (attachment.mediaType || '').startsWith('audio/')
+  );
+
+  if (visualAttachments.length) {
+    const gallery = document.createElement('div');
+    gallery.className = 'post-gallery';
+    gallery.setAttribute('aria-label', 'Fotos und Videos im Beitrag');
+    const visibleAttachments = visualAttachments.slice(0, 7);
+    visibleAttachments.forEach((attachment, index) => {
+      const isVideo = (attachment.mediaType || '').startsWith('video/');
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = index === 0 ? 'gallery-tile gallery-feature' : 'gallery-tile';
+      tile.setAttribute('aria-label', `${isVideo ? 'Video' : 'Foto'} ${index + 1} von ${visualAttachments.length} öffnen`);
+
+      const preview = document.createElement(isVideo ? 'video' : 'img');
+      preview.className = 'gallery-preview';
+      preview.src = `${API_BASE}${attachment.url}`;
+      preview.alt = isVideo ? '' : `Geteiltes Foto ${index + 1}`;
+      preview.loading = 'lazy';
+      if (isVideo) {
+        preview.muted = true;
+        preview.preload = 'metadata';
+        preview.playsInline = true;
+      }
+      tile.append(preview);
+
+      if (isVideo) {
+        const videoLabel = document.createElement('span');
+        videoLabel.className = 'gallery-video-label';
+        videoLabel.textContent = '▶ Video';
+        tile.append(videoLabel);
+      }
+
+      if (index === visibleAttachments.length - 1 && visualAttachments.length > 7) {
+        const remaining = document.createElement('span');
+        remaining.className = 'gallery-more';
+        remaining.textContent = `+${visualAttachments.length - 7}`;
+        remaining.setAttribute('aria-hidden', 'true');
+        tile.append(remaining);
+        tile.setAttribute(
+          'aria-label',
+          `${visualAttachments.length - 7} weitere Medien anzeigen`
+        );
+      }
+
+      tile.addEventListener('click', () => openViewer(visualAttachments, index));
+      gallery.append(tile);
+    });
+    card.append(gallery);
+  }
+
+  audioAttachments.forEach((attachment) => {
+    const audio = document.createElement('audio');
+    audio.className = 'post-media';
+    audio.src = `${API_BASE}${attachment.url}`;
+    audio.controls = true;
+    audio.preload = 'metadata';
+    audio.setAttribute('aria-label', 'Geteilte Sprachnachricht');
+    card.append(audio);
   });
 
   return card;
@@ -429,7 +573,7 @@ async function beginEdit(post) {
     return;
   }
 
-  const hasDraft = postText.value.length > 0 || selectedMedia.length > 0;
+  const hasDraft = postTitle.value.length > 0 || postText.value.length > 0 || selectedMedia.length > 0;
   if (editingPostId !== null || hasDraft) {
     const message = editingPostId !== null
       ? 'Möchtest du die aktuelle Bearbeitung verwerfen?'
@@ -440,7 +584,9 @@ async function beginEdit(post) {
   }
 
   editingPostId = String(post.id);
-  postText.value = post.text || '';
+  const content = decodePostContent(post.text);
+  postTitle.value = content.title;
+  postText.value = content.body;
   existingAttachments = getPostAttachments(post);
   removedAttachments = [];
   composerTitle.textContent = 'Beitrag bearbeiten';
@@ -490,7 +636,7 @@ postForm.addEventListener('submit', async (event) => {
 
   try {
     const formData = new FormData();
-    formData.append('text', postText.value);
+    formData.append('text', encodePostContent(postTitle.value, postText.value));
     selectedMedia.forEach((item) => {
       formData.append('media', item.file, item.name);
     });
