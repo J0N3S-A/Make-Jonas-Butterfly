@@ -471,7 +471,7 @@ audio.preview-media {
 
 .post-text {
   display: -webkit-box;
-  margin: 0;
+  margin: 14px 0 0;
   padding: 2px 18px 0;
   overflow-wrap: anywhere;
   overflow: hidden;

@@ -438,12 +438,13 @@ function makePostCard(post) {
     card.append(title);
   }
 
+  let text;
+  let toggleText;
   if (content.body) {
-    const text = document.createElement('p');
+    text = document.createElement('p');
     text.className = 'post-text';
     text.textContent = content.body;
-    card.append(text);
-    const toggleText = document.createElement('button');
+    toggleText = document.createElement('button');
     toggleText.className = 'text-toggle';
     toggleText.type = 'button';
     toggleText.textContent = 'Mehr anzeigen';
@@ -457,7 +458,6 @@ function makePostCard(post) {
       toggleText.textContent = isExpanded ? 'Weniger anzeigen' : 'Mehr anzeigen';
       toggleText.setAttribute('aria-expanded', String(isExpanded));
     });
-    card.append(toggleText);
   }
 
   const attachments = getPostAttachments(post);
@@ -526,6 +526,10 @@ function makePostCard(post) {
     audio.setAttribute('aria-label', 'Geteilte Sprachnachricht');
     card.append(audio);
   });
+
+  if (content.body) {
+    card.append(text, toggleText);
+  }
 
   return card;
 }
