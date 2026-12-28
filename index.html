@@ -30,7 +30,9 @@
         <h2 id="composer-title">Neuen Beitrag erstellen</h2>
         <p class="composer-hint">Wähle mehrere Dateien gleichzeitig oder nacheinander aus. Nimm Sprachnachrichten auf und prüfe alles vor dem Veröffentlichen.</p>
         <form id="post-form">
-          <label class="field-label" for="post-text">Dein Text <span>(optional)</span></label>
+          <label class="field-label" for="post-title">Titel</label>
+          <input id="post-title" name="title" type="text" autocomplete="off" placeholder="Titel deines Beitrags">
+          <label class="field-label post-body-label" for="post-text">Dein Text <span>(optional)</span></label>
           <textarea id="post-text" name="text" rows="3" placeholder="Was möchtest du teilen?"></textarea>
           <div class="composer-actions">
             <div class="media-controls">
@@ -70,6 +72,13 @@
           <button id="confirm-action" value="confirm">Bestätigen</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="photo-viewer" class="photo-viewer" aria-label="Medienansicht">
+      <button class="viewer-close" type="button" aria-label="Ansicht schließen">Schließen</button>
+      <button class="viewer-navigation viewer-previous" type="button" aria-label="Vorheriges Medium">Zurück</button>
+      <div class="viewer-content"></div>
+      <button class="viewer-navigation viewer-next" type="button" aria-label="Nächstes Medium">Weiter</button>
+      <p class="viewer-counter" aria-live="polite"></p>
     </dialog>
   </body>
 </html>
