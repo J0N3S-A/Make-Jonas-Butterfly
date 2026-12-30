@@ -45,6 +45,7 @@
                 <span aria-hidden="true">＋</span>
                 Mehrere Fotos, Videos oder Audios auswählen
               </label>
+              <button id="order-media" class="secondary-button" type="button" disabled>Order</button>
               <button id="record-button" class="secondary-button" type="button">Sprachnachricht aufnehmen</button>
               <button id="stop-recording" class="secondary-button" type="button" disabled>Aufnahme beenden</button>
             </div>
@@ -76,6 +77,16 @@
           <button id="confirm-action" value="confirm">Bestätigen</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="order-dialog" class="order-dialog" aria-labelledby="order-title" aria-describedby="order-description">
+      <h2 id="order-title">Reihenfolge der Fotos</h2>
+      <p id="order-description">Vergib für jedes Foto eine eindeutige Nummer. Nummer 1 wird zuerst angezeigt.</p>
+      <p id="order-error" class="order-error" role="alert" hidden></p>
+      <ol id="order-list" class="order-list"></ol>
+      <div class="confirmation-actions">
+        <button id="order-cancel" class="secondary-button" type="button">Abbrechen</button>
+        <button id="order-apply" type="button">Übernehmen</button>
+      </div>
     </dialog>
     <dialog id="photo-viewer" class="photo-viewer" aria-label="Medienansicht">
       <button class="viewer-close" type="button" aria-label="Ansicht schließen">Schließen</button>

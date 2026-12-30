@@ -409,6 +409,98 @@ audio.preview-media {
   background: #302e2b80;
 }
 
+.order-dialog {
+  width: min(100% - 32px, 560px);
+  max-height: min(80vh, 720px);
+  padding: 22px;
+  border: 1px solid #e5d9d2;
+  border-radius: 12px;
+  color: #302e2b;
+  box-shadow: 0 16px 48px #302e2b33;
+}
+
+.order-dialog::backdrop {
+  background: #302e2b80;
+}
+
+.order-dialog h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.order-dialog p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.order-dialog .order-error {
+  margin-top: 10px;
+  color: #b42318;
+  font-size: 14px;
+}
+
+.order-error[hidden] {
+  display: none;
+}
+
+.order-list {
+  display: grid;
+  max-height: 52vh;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.order-item {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto 72px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #e5d9d2;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.order-thumbnail {
+  display: block;
+  width: 48px;
+  height: 48px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+.order-video {
+  display: grid;
+  place-items: center;
+  background: #302e2b;
+  color: #fff;
+  font-size: 11px;
+}
+
+.order-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.order-position {
+  width: 72px;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid #ccd0d5;
+  border-radius: 6px;
+  background: #fff;
+  color: #302e2b;
+  font: inherit;
+}
+
+.order-dialog .confirmation-actions button {
+  margin-left: 0;
+}
+
 .confirmation-dialog h2 {
   margin: 0 0 10px;
   font-size: 20px;
@@ -814,14 +906,27 @@ audio.post-media {
   color: #f2d2c2;
 }
 
-:root[data-theme="dark"] .confirmation-dialog {
+:root[data-theme="dark"] .confirmation-dialog,
+:root[data-theme="dark"] .order-dialog {
   border-color: #51443d;
   background: #24211f;
   color: #f2ece6;
 }
 
-:root[data-theme="dark"] .confirmation-dialog::backdrop {
+:root[data-theme="dark"] .confirmation-dialog::backdrop,
+:root[data-theme="dark"] .order-dialog::backdrop {
   background: #000000b3;
+}
+
+:root[data-theme="dark"] .order-item {
+  border-color: #51443d;
+  background: #2c2723;
+}
+
+:root[data-theme="dark"] .order-position {
+  border-color: #514944;
+  background: #302c29;
+  color: #f2ece6;
 }
 
 :root[data-theme="dark"] .connection-error {

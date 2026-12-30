@@ -15,6 +15,12 @@ const mediaPreview = document.querySelector('#media-preview');
 const mediaList = document.querySelector('#media-list');
 const mediaCount = document.querySelector('#media-count');
 const removeMediaButton = document.querySelector('#remove-media');
+const orderMediaButton = document.querySelector('#order-media');
+const orderDialog = document.querySelector('#order-dialog');
+const orderList = document.querySelector('#order-list');
+const orderError = document.querySelector('#order-error');
+const orderCancelButton = document.querySelector('#order-cancel');
+const orderApplyButton = document.querySelector('#order-apply');
 const recordButton = document.querySelector('#record-button');
 const stopRecordingButton = document.querySelector('#stop-recording');
 const recordingStatus = document.querySelector('#recording-status');
@@ -38,6 +44,7 @@ let activeRecorder = null;
 let editingPostId = null;
 let existingAttachments = [];
 let removedAttachments = [];
+let visualOrder = [];
 let viewerMedia = [];
 let viewerIndex = 0;
 
@@ -138,8 +145,11 @@ function addMedia(file, name) {
   renderMediaPreview();
 }
 
-function renderMediaPreview() {
-  mediaList.replaceChildren();
+function isVisualMedia(item) {
+  return item.type.startsWith('image/') || item.type.startsWith('video/');
+}
+
+function getComposerItems() {
   const items = [
     ...existingAttachments.map((attachment) => ({
       key: `existing-${attachment.key}`,
@@ -158,7 +168,26 @@ function renderMediaPreview() {
       url: item.url
     }))
   ];
+  const visualItems = items.filter(isVisualMedia);
+  const visualKeys = new Set(visualItems.map((item) => item.key));
+  visualOrder = [
+    ...new Set(visualOrder.filter((key) => visualKeys.has(key))),
+    ...visualItems.map((item) => item.key).filter((key) => !visualOrder.includes(key))
+  ];
+  const itemsByKey = new Map(visualItems.map((item) => [item.key, item]));
+  const orderedVisualItems = visualOrder.map((key) => itemsByKey.get(key));
+  let visualIndex = 0;
+
+  return items.map((item) => (
+    isVisualMedia(item) ? orderedVisualItems[visualIndex++] : item
+  ));
+}
+
+function renderMediaPreview() {
+  mediaList.replaceChildren();
+  const items = getComposerItems();
   mediaPreview.hidden = items.length === 0;
+  orderMediaButton.disabled = !items.some(isVisualMedia);
   mediaCount.textContent = items.length
     ? `- ${items.length} ${items.length === 1 ? 'Medium' : 'Medien'}`
     : '';
@@ -220,6 +249,74 @@ function renderMediaPreview() {
   });
 }
 
+orderMediaButton.addEventListener('click', () => {
+  const visualItems = getComposerItems().filter(isVisualMedia);
+  orderError.hidden = true;
+  orderError.textContent = '';
+  orderList.replaceChildren();
+  visualItems.forEach((item, index) => {
+    const listItem = document.createElement('li');
+    listItem.className = 'order-item';
+
+    if (item.type.startsWith('image/')) {
+      const thumbnail = document.createElement('img');
+      thumbnail.className = 'order-thumbnail';
+      thumbnail.src = item.url;
+      thumbnail.alt = '';
+      listItem.append(thumbnail);
+    } else {
+      const videoLabel = document.createElement('span');
+      videoLabel.className = 'order-thumbnail order-video';
+      videoLabel.textContent = 'Video';
+      listItem.append(videoLabel);
+    }
+
+    const name = document.createElement('span');
+    name.className = 'order-name';
+    name.textContent = item.name;
+    const label = document.createElement('label');
+    label.htmlFor = `order-position-${index}`;
+    label.textContent = 'Nr.';
+    const position = document.createElement('input');
+    position.id = `order-position-${index}`;
+    position.className = 'order-position';
+    position.type = 'number';
+    position.min = '1';
+    position.max = String(visualItems.length);
+    position.step = '1';
+    position.required = true;
+    position.value = String(index + 1);
+    position.dataset.mediaKey = item.key;
+    position.setAttribute('aria-label', `Position für ${item.name}`);
+    listItem.append(name, label, position);
+    orderList.append(listItem);
+  });
+  orderDialog.showModal();
+});
+
+orderCancelButton.addEventListener('click', () => orderDialog.close());
+orderApplyButton.addEventListener('click', () => {
+  const positions = Array.from(orderList.querySelectorAll('.order-position'));
+  const invalidPosition = positions.find((position) => !position.reportValidity());
+  if (invalidPosition) return;
+
+  const numbers = positions.map((position) => position.valueAsNumber);
+  if (new Set(numbers).size !== numbers.length) {
+    orderError.textContent = 'Bitte vergib für jedes Foto eine andere Nummer.';
+    orderError.hidden = false;
+    return;
+  }
+
+  visualOrder = positions
+    .slice()
+    .sort((first, second) => first.valueAsNumber - second.valueAsNumber)
+    .map((position) => position.dataset.mediaKey);
+  orderError.hidden = true;
+  orderError.textContent = '';
+  renderMediaPreview();
+  orderDialog.close();
+});
+
 function removeMedia(id) {
   const item = selectedMedia.find((media) => media.id === id);
   if (item) URL.revokeObjectURL(item.url);
@@ -232,6 +329,7 @@ function clearMediaPreview() {
   selectedMedia = [];
   existingAttachments = [];
   removedAttachments = [];
+  visualOrder = [];
   renderMediaPreview();
 }
 
@@ -618,6 +716,7 @@ async function beginEdit(post) {
   postTitle.value = content.title;
   postText.value = content.body;
   existingAttachments = getPostAttachments(post);
+  visualOrder = [];
   removedAttachments = [];
   composerTitle.textContent = 'Beitrag bearbeiten';
   submitButton.textContent = 'Änderungen speichern';
@@ -642,6 +741,9 @@ function setComposerBusy(isBusy) {
   mediaFile.disabled = isBusy;
   recordButton.disabled = isBusy;
   removeMediaButton.disabled = isBusy;
+  orderMediaButton.disabled = isBusy || !getComposerItems().some(isVisualMedia);
+  orderCancelButton.disabled = isBusy;
+  orderApplyButton.disabled = isBusy;
   cancelEditButton.disabled = isBusy;
   mediaList.querySelectorAll('button').forEach((button) => {
     button.disabled = isBusy;
@@ -667,8 +769,10 @@ postForm.addEventListener('submit', async (event) => {
   try {
     const formData = new FormData();
     formData.append('text', encodePostContent(postTitle.value, postText.value));
-    selectedMedia.forEach((item) => {
-      formData.append('media', item.file, item.name);
+    getComposerItems().filter((item) => !item.isExisting).forEach((item) => {
+      const selectedItem = selectedMedia.find((media) => media.id === item.id);
+      if (!selectedItem) return;
+      formData.append('media', selectedItem.file, selectedItem.name);
     });
     if (isEditing) {
       removedAttachments.forEach((url) => formData.append('removeAttachments', url));
