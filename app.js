@@ -769,11 +769,30 @@ postForm.addEventListener('submit', async (event) => {
   try {
     const formData = new FormData();
     formData.append('text', encodePostContent(postTitle.value, postText.value));
-    getComposerItems().filter((item) => !item.isExisting).forEach((item) => {
+    const composerItems = getComposerItems();
+    const uploadIndexes = new Map();
+    let uploadIndex = 0;
+    composerItems.filter((item) => !item.isExisting).forEach((item) => {
       const selectedItem = selectedMedia.find((media) => media.id === item.id);
       if (!selectedItem) return;
       formData.append('media', selectedItem.file, selectedItem.name);
+      uploadIndexes.set(item.key, uploadIndex++);
     });
+    const mediaOrder = composerItems.filter(isVisualMedia).map((item) => {
+      if (item.isExisting) {
+        if (item.attachment.id === undefined || item.attachment.id === null) {
+          throw new Error('Die Foto-Reihenfolge konnte nicht gespeichert werden. Bitte lade den Beitrag neu.');
+        }
+        return { id: item.attachment.id };
+      }
+
+      const index = uploadIndexes.get(item.key);
+      if (index === undefined) {
+        throw new Error('Die Foto-Reihenfolge konnte nicht gespeichert werden. Bitte versuche es erneut.');
+      }
+      return { upload: index };
+    });
+    formData.append('mediaOrder', JSON.stringify(mediaOrder));
     if (isEditing) {
       removedAttachments.forEach((url) => formData.append('removeAttachments', url));
     }
